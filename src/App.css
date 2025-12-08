@@ -1,38 +1,91 @@
 .App {
   text-align: center;
-}
-
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
-}
-
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+  
+}
+.App-nav{
+  background-color: rgb(23, 10, 77);
   color: white;
+  font-size: larger;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+
 }
 
-.App-link {
-  color: #61dafb;
+.App-nav{
+    display: flex;
+    flex-direction: row;
+    list-style: none;
+    justify-content: space-around;
+    padding: 2rem;
+} 
+.App-nav li:hover{
+  cursor: pointer;
+  color: rgb(179, 136, 255);
+  transition: 0.3s;
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.App-body{
+  margin-top: 8.5vh;
+  width: 100vw;
+  height: 100vh;
+  background-color: white;
+  
 }
+.Inicio{
+  background-color: rgb(19, 11, 56);
+  width: 99vw;
+  height: 96.5vh;
+  margin: auto;
+  border-radius: 2rem;
+}
+canvas {
+  background-color: #000;
+  border-radius: 50%;
+  cursor: none; /* Oculta el cursor del sistema sobre el canvas */
+}
+
+.music-player {
+  margin-top: 20px;
+  padding: 15px;
+  border: 1px solid white;
+  border-radius: 8px;
+}
+
+.music-player .controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+button {
+  padding: 8px 12px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.TDGame {
+  width: 90vw;
+  height: 80vh;
+  background-color: rgb(19, 11, 56);
+  margin: auto;
+  margin-top: 5vh;
+  border-radius: 2rem;
+  display: flex;
+  border-radius: 2rem;
+  justify-content: center;
+  justify-self:center;
+  align-items: center;
+  
+}
+
+
+
+ 

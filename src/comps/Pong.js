@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
 // --- Configuración del Juego ---
 const CIRCLE_RADIUS = 250;
@@ -177,6 +178,7 @@ function AudioVisualizer({ analyserData }) {
 }
 
 function MP3Playlist({ playlist, setPlaylist, currentIndex, onDelete, playTrack }) {
+  const { t } = useLanguage();
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
@@ -228,7 +230,7 @@ function MP3Playlist({ playlist, setPlaylist, currentIndex, onDelete, playTrack 
           className="btn btn-primary"
           style={{ width: '100%' }}
         >
-          📂 Agregar Canciones
+          📂 {t('pong.addSongs')}
         </button>
       </div>
 
@@ -247,7 +249,7 @@ function MP3Playlist({ playlist, setPlaylist, currentIndex, onDelete, playTrack 
             fontSize: '0.9rem',
             marginTop: '20px'
           }}>
-            Sube archivos MP3 para jugar
+            {t('pong.dragDrop')}
           </p>
         ) : (
           playlist.map((track, index) => (
@@ -305,9 +307,12 @@ function MP3Playlist({ playlist, setPlaylist, currentIndex, onDelete, playTrack 
   );
 }
 
+
+
 // --- Main Pong Component ---
 
 function Pong() {
+  const { t } = useLanguage();
   const canvasRef = useRef(null);
   const rafRef = useRef(null);
   const lastTimeRef = useRef(null);
@@ -759,7 +764,7 @@ function Pong() {
       b.y = intersectionY;
       stopAudio(); // Detener música al morir
     }
-  }, [center.x, center.y, resetBall]); // Dependencia beatMode eliminada
+  }, [center.x, center.y, resetBall, score]); // Added score dependency
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -810,28 +815,28 @@ function Pong() {
     ctx.fillStyle = COLOR_TEXT;
     ctx.font = 'bold 28px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText(`Puntuación: ${score}`, center.x, 40);
+    ctx.fillText(`${t('pong.score')}: ${score}`, center.x, 40);
 
     if (gameOver) {
       ctx.textAlign = 'center';
       if (score === 0) {
         ctx.fillStyle = COLOR_PADDLE;
         ctx.font = 'bold 32px Arial';
-        ctx.fillText('Click para Empezar', center.x, center.y);
+        ctx.fillText(t('pong.clickToStart'), center.x, center.y);
         if (playlist.length === 0) {
           ctx.font = '16px Arial';
           ctx.fillStyle = '#888';
-          ctx.fillText('(Agrega música primero)', center.x, center.y + 30);
+          ctx.fillText(t('pong.addMusic'), center.x, center.y + 30);
         }
       } else {
         ctx.fillStyle = '#ef4444';
         ctx.font = 'bold 36px Arial';
-        ctx.fillText('GAME OVER', center.x, center.y);
+        ctx.fillText(t('pong.gameOver'), center.x, center.y);
         ctx.font = 'bold 20px Arial';
-        ctx.fillText('Click para reiniciar', center.x, center.y + 40);
+        ctx.fillText(t('pong.restart'), center.x, center.y + 40);
       }
     }
-  }, [score, gameOver, playlist.length, center.x, center.y]);
+  }, [score, gameOver, playlist.length, center.x, center.y, t]);
 
   const loop = useCallback((time) => {
     if (lastTimeRef.current == null) lastTimeRef.current = time;

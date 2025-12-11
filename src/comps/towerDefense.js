@@ -1,9 +1,16 @@
 import React, { useEffect, useRef } from "react";
+import { useLanguage } from '../context/LanguageContext';
 
 export default function TowerDefense() {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const rafRef = useRef(null);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     // --- recreate DOM elements references (they exist because JSX rendered them) ---
@@ -463,19 +470,24 @@ export default function TowerDefense() {
     function updateUpgradePanel() {
       const p = document.getElementById('upgradePanel');
       const selectedTower = game.towers.find(t => t.id === selectedTowerId);
-      if (!selectedTower) { p.textContent = 'Haz clic en una torre para seleccionarla.'; return; }
+      const tt = tRef.current; // Access current translation function
+
+      if (!selectedTower) { p.textContent = tt('td.clickToSelect'); return; }
       const lvl = selectedTower.level;
       const nextCost = lvl * 110;
       const nextDmg = (selectedTower.dps * 1.15).toFixed(1);
       const nextAS = (selectedTower.fireRate * 0.95).toFixed(2);
       const nextRg = (selectedTower.range * 1.10).toFixed(0);
+
+      const typeName = tt(`td.types.${selectedTower.type}`);
+
       p.innerHTML =
-        `<div><strong>Tipo:</strong> ${selectedTower.type}</div>
-         <div>Nivel: ${lvl}</div>
-         <div>Daño: ${selectedTower.dps.toFixed(1)} → <span class="upgradePreview">${nextDmg}</span></div>
-         <div>Vel.Atq: ${selectedTower.fireRate.toFixed(2)} → <span class="upgradePreview">${nextAS}</span></div>
-         <div>Alcance: ${selectedTower.range.toFixed(0)} → <span class="upgradePreview">${nextRg}</span></div>
-         <button id="uBtn">Mejorar (${nextCost} oro)</button>`;
+        `<div><strong>${tt('td.type')}:</strong> ${typeName}</div>
+         <div>${tt('td.level')}: ${lvl}</div>
+         <div>${tt('td.damage')}: ${selectedTower.dps.toFixed(1)} → <span class="upgradePreview">${nextDmg}</span></div>
+         <div>${tt('td.speed')}: ${selectedTower.fireRate.toFixed(2)} → <span class="upgradePreview">${nextAS}</span></div>
+         <div>${tt('td.range')}: ${selectedTower.range.toFixed(0)} → <span class="upgradePreview">${nextRg}</span></div>
+         <button id="uBtn">${tt('td.upgrade')} (${nextCost} ${tt('td.gold')})</button>`;
 
       const uBtn = document.getElementById('uBtn');
       if (uBtn) {
@@ -488,7 +500,7 @@ export default function TowerDefense() {
           if (card) card.style.transform = '';
         };
         uBtn.onclick = () => {
-          if (upgradeTower(selectedTower)) { updateUpgradePanel(); } else alert('No puedes mejorar (oro insuficiente o nivel max).');
+          if (upgradeTower(selectedTower)) { updateUpgradePanel(); } else alert(tt('td.cannotUpgrade'));
         };
       }
     }
@@ -518,7 +530,7 @@ export default function TowerDefense() {
     });
 
     autoBtn.addEventListener('click', () => {
-      game.auto = !game.auto; autoBtn.textContent = `Auto: ${game.auto ? "ON" : "OFF"}`;
+      game.auto = !game.auto; autoBtn.textContent = `${tRef.current('td.auto')}: ${game.auto ? "ON" : "OFF"}`;
     });
 
     pauseBtn.addEventListener('click', () => { game.paused = !game.paused; });
@@ -628,10 +640,10 @@ export default function TowerDefense() {
 
         <aside>
           <div className="panel">
-            <h2 style={{ margin: "0 0 12px", fontSize: "1.5rem", color: "var(--primary)" }}>Tower Defense</h2>
+            <h2 style={{ margin: "0 0 12px", fontSize: "1.5rem", color: "var(--primary)" }}>{t('td.title')}</h2>
 
             <div style={{ marginBottom: "15px" }}>
-              <div style={{ fontSize: "0.9rem", color: "var(--text-muted)", marginBottom: "8px" }}>Velocidad</div>
+              <div style={{ fontSize: "0.9rem", color: "var(--text-muted)", marginBottom: "8px" }}>{t('td.gameSpeed')}</div>
               <div style={{ display: "flex", gap: "6px" }}>
                 <button className="speedBtn btn btn-glass" data-s="0.5">0.5x</button>
                 <button className="speedBtn btn btn-glass" data-s="1">1x</button>
@@ -650,53 +662,53 @@ export default function TowerDefense() {
               padding: "10px",
               borderRadius: "8px"
             }}>
-              <div><strong style={{ color: "var(--text-muted)" }}>Oleada:</strong> <span id="wave" style={{ fontSize: "1.1rem" }}>0</span></div>
-              <div><strong style={{ color: "var(--text-muted)" }}>Vidas:</strong> <span id="lives" style={{ color: "var(--danger)", fontSize: "1.1rem" }}>20</span></div>
-              <div><strong style={{ color: "var(--text-muted)" }}>Oro:</strong> <span id="gold" style={{ color: "#facc15", fontSize: "1.1rem" }}>100</span></div>
-              <div><strong style={{ color: "var(--text-muted)" }}>Enemigos:</strong> <span id="alive">0</span></div>
+              <div><strong style={{ color: "var(--text-muted)" }}>{t('td.wave')}:</strong> <span id="wave" style={{ fontSize: "1.1rem" }}>0</span></div>
+              <div><strong style={{ color: "var(--text-muted)" }}>{t('td.lives')}:</strong> <span id="lives" style={{ color: "var(--danger)", fontSize: "1.1rem" }}>20</span></div>
+              <div><strong style={{ color: "var(--text-muted)" }}>{t('td.gold')}:</strong> <span id="gold" style={{ color: "#facc15", fontSize: "1.1rem" }}>100</span></div>
+              <div><strong style={{ color: "var(--text-muted)" }}>{t('td.enemies')}:</strong> <span id="alive">0</span></div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "6px" }}>
-              <button id="startBtn" className="btn btn-primary" style={{ width: "100%" }}>Iniciar / Siguiente Oleada</button>
+              <button id="startBtn" className="btn btn-primary" style={{ width: "100%" }}>{t('td.startNextWave')}</button>
               <div style={{ display: "flex", gap: "8px" }}>
-                <button id="pauseBtn" className="btn btn-glass" style={{ flex: 1 }}>Pausar</button>
-                <button id="autoBtn" className="btn btn-glass" style={{ flex: 1 }}>Auto: ON</button>
+                <button id="pauseBtn" className="btn btn-glass" style={{ flex: 1 }}>{t('td.pause')}</button>
+                <button id="autoBtn" className="btn btn-glass" style={{ flex: 1 }}>{t('td.auto')}: ON</button>
               </div>
-              <button id="resetBtn" className="btn btn-glass" style={{ width: "100%", borderColor: "var(--danger)", color: "var(--danger)" }}>Reiniciar Partida</button>
+              <button id="resetBtn" className="btn btn-glass" style={{ width: "100%", borderColor: "var(--danger)", color: "var(--danger)" }}>{t('td.reset')}</button>
             </div>
           </div>
 
           <div className="panel">
-            <h3 style={{ margin: "0 0 12px", borderBottom: "1px solid var(--panel-border)", paddingBottom: "8px" }}>Torres</h3>
+            <h3 style={{ margin: "0 0 12px", borderBottom: "1px solid var(--panel-border)", paddingBottom: "8px" }}>{t('td.towers')}</h3>
             <div className="cards">
               <div className="card" data-type="basic">
                 <svg className="shape" viewBox="0 0 45 45"><rect width="45" height="45" fill="#38bdf8" rx="4" /></svg>
-                <div style={{ fontWeight: "bold", marginBottom: "4px", color: "#38bdf8" }}>Básica</div>
-                <div style={{ fontSize: "0.75rem" }}>Coste: <span className="cCost" style={{ color: "#facc15" }}>55</span></div>
-                <div style={{ fontSize: "0.75rem" }}>Daño: <span className="cDmg">35</span></div>
-                <button className="placeBtn btn btn-glass" style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}>Colocar</button>
+                <div style={{ fontWeight: "bold", marginBottom: "4px", color: "#38bdf8" }}>{t('td.types.basic')}</div>
+                <div style={{ fontSize: "0.75rem" }}>{t('td.cost')}: <span className="cCost" style={{ color: "#facc15" }}>55</span></div>
+                <div style={{ fontSize: "0.75rem" }}>{t('td.damage')}: <span className="cDmg">35</span></div>
+                <button className="placeBtn btn btn-glass" style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}>{t('td.place')}</button>
               </div>
 
               <div className="card" data-type="sniper">
                 <svg className="shape" viewBox="0 0 45 45"><polygon points="22,0 45,45 0,45" fill="#facc15" /></svg>
-                <div style={{ fontWeight: "bold", marginBottom: "4px", color: "#facc15" }}>Sniper</div>
-                <div style={{ fontSize: "0.75rem" }}>Coste: <span className="cCost" style={{ color: "#facc15" }}>150</span></div>
-                <div style={{ fontSize: "0.75rem" }}>Daño: <span className="cDmg">38</span></div>
-                <button className="placeBtn btn btn-glass" style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}>Colocar</button>
+                <div style={{ fontWeight: "bold", marginBottom: "4px", color: "#facc15" }}>{t('td.types.sniper')}</div>
+                <div style={{ fontSize: "0.75rem" }}>{t('td.cost')}: <span className="cCost" style={{ color: "#facc15" }}>150</span></div>
+                <div style={{ fontSize: "0.75rem" }}>{t('td.damage')}: <span className="cDmg">38</span></div>
+                <button className="placeBtn btn btn-glass" style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}>{t('td.place')}</button>
               </div>
 
               <div className="card" data-type="aoe">
                 <svg className="shape" viewBox="0 0 45 45"><circle cx="22" cy="22" r="22" fill="#ef4444" /></svg>
-                <div style={{ fontWeight: "bold", marginBottom: "4px", color: "#ef4444" }}>Área</div>
-                <div style={{ fontSize: "0.75rem" }}>Coste: <span className="cCost" style={{ color: "#facc15" }}>190</span></div>
-                <div style={{ fontSize: "0.75rem" }}>Daño: <span className="cDmg">90</span></div>
-                <button className="placeBtn btn btn-glass" style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}>Colocar</button>
+                <div style={{ fontWeight: "bold", marginBottom: "4px", color: "#ef4444" }}>{t('td.types.aoe')}</div>
+                <div style={{ fontSize: "0.75rem" }}>{t('td.cost')}: <span className="cCost" style={{ color: "#facc15" }}>190</span></div>
+                <div style={{ fontSize: "0.75rem" }}>{t('td.damage')}: <span className="cDmg">90</span></div>
+                <button className="placeBtn btn btn-glass" style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}>{t('td.place')}</button>
               </div>
             </div>
 
-            <h3 style={{ margin: "15px 0 8px", borderBottom: "1px solid var(--panel-border)", paddingBottom: "8px" }}>Mejora</h3>
+            <h3 style={{ margin: "15px 0 8px", borderBottom: "1px solid var(--panel-border)", paddingBottom: "8px" }}>{t('td.upgradePanel')}</h3>
             <div id="upgradePanel" style={{ fontSize: "13px", color: "var(--text-muted)", minHeight: "80px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-              Haz clic en una torre para seleccionarla.
+              {t('td.clickToSelect')}
             </div>
           </div>
         </aside>

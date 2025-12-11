@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import Pong from './Pong';
 import TowerDefense from './towerDefense';
+import { useLanguage } from '../context/LanguageContext';
 
 function Proyectos() {
     const [activeTab, setActiveTab] = useState('TD'); // 'TD' or 'Pong'
+    const { t } = useLanguage();
 
     return (
         <div style={{
@@ -27,13 +29,13 @@ function Proyectos() {
                     onClick={() => setActiveTab('TD')}
                     className={`btn ${activeTab === 'TD' ? 'btn-primary' : 'btn-glass'}`}
                 >
-                    🏰 Tower Defense
+                    🏰 {t('projects.tabs.towerDefense')}
                 </button>
                 <button
                     onClick={() => setActiveTab('Pong')}
                     className={`btn ${activeTab === 'Pong' ? 'btn-primary' : 'btn-glass'}`}
                 >
-                    🏓 Pong
+                    🏓 {t('projects.tabs.pong')}
                 </button>
             </div>
 

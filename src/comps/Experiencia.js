@@ -1,40 +1,43 @@
 import React from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
 function Experiencia() {
+    const { t } = useLanguage();
+
     const experiences = [
         {
-            role: "Data Engineer",
+            role: t('experience.roles.dataEngineer'),
             company: "Integra Tecnología",
             period: "sept. 2024 - jun. 2025",
             location: "Calatayud, Aragón, España",
-            type: "Contrato de formación",
-            description: "Desarrollo de software y soluciones tecnológicas en entorno empresarial. Enfoque en tecnologías Microsoft y Python.",
+            type: t('experience.types.training'),
+            description: t('experience.descriptions.integra1'),
             skills: ["Git", "Desarrollo de SaaS", "Trabajo en equipo", "Python", "Microsoft Azure", "Microsoft Fabric", "SQL", "ETL"]
         },
         {
-            role: "Data Engineer",
+            role: t('experience.roles.dataEngineer'),
             company: "Integra Tecnología",
             period: "abr. 2024 - jun. 2024",
             location: "Calatayud, Aragón, España",
-            type: "Contrato de prácticas",
-            description: "Prácticas curriculares enfocadas en el desarrollo de soluciones SaaS y control de versiones.",
+            type: t('experience.types.internship'),
+            description: t('experience.descriptions.integra2'),
             skills: ["Git", "Desarrollo de SaaS", "Trabajo en equipo", "Python", "Microsoft Azure", "Microsoft Fabric", "SQL", "ETL"]
         }
     ];
 
     const education = [
         {
-            degree: "Desarrollo de aplicaciones multiplataforma",
+            degree: t('experience.roles.dam'),
             school: "IES Emilio Jimeno",
             period: "sept. 2022 - jun. 2024",
-            level: "Ciclo Formativo de Grado Superior",
+            level: t('experience.types.higherDegree'),
             skills: ["JPA", "Java", "SQL", "Programación Orientada a Objetos", "Hibernate", "Spring Boot", "Postgres", "Firebase", "Android Studio", "Kotlin"]
         },
         {
-            degree: "Desarrollo de aplicaciones Web",
+            degree: t('experience.roles.daw'),
             school: "IES Emilio Jimeno",
             period: "sept. 2022 - jun. 2024",
-            level: "Ciclo Formativo de Grado Superior",
+            level: t('experience.types.higherDegree'),
             skills: ["Javascript", "HTML5", "CSS3", "MySql", "PHP", "Laravel", "React"]
         }
     ];
@@ -51,7 +54,7 @@ function Experiencia() {
 
             {/* Experience Section */}
             <section>
-                <h2 style={{ textAlign: 'center', marginBottom: '20px', fontSize: '2rem' }}>Experiencia Profesional</h2>
+                <h2 style={{ textAlign: 'center', marginBottom: '20px', fontSize: '2rem' }}>{t('experience.title')}</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     {experiences.map((exp, index) => (
                         <div key={index} className="glass-panel" style={{
@@ -102,7 +105,7 @@ function Experiencia() {
 
             {/* Education Section */}
             <section>
-                <h2 style={{ textAlign: 'center', marginBottom: '20px', fontSize: '2rem' }}>Educación</h2>
+                <h2 style={{ textAlign: 'center', marginBottom: '20px', fontSize: '2rem' }}>{t('experience.educationTitle')}</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     {education.map((edu, index) => (
                         <div key={index} className="glass-panel" style={{

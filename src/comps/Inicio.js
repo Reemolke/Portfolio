@@ -117,55 +117,145 @@ function Inicio() {
   const updatePhysics = useCallback((dt) => {
     // dt en segundos
     const b = ballRef.current;
+    const speedScale = dt * 60;
+    const targetRadius = CIRCLE_RADIUS - BALL_RADIUS;
 
-    // Mover la pelota en base al delta-time
-    b.x += b.vx * dt * 60; // multiplico por 60 para mantener comportamiento parecido a px/frame
-    b.y += b.vy * dt * 60;
+    // Calcular posición actual relativa al centro
+    const oldDx = b.x - center.x;
+    const oldDy = b.y - center.y;
+    const oldDist = Math.sqrt(oldDx * oldDx + oldDy * oldDy);
 
-    const dx = b.x - center.x;
-    const dy = b.y - center.y;
-    const distFromCenter = Math.sqrt(dx * dx + dy * dy);
-
-    // Si todavía está lejos del borde, no evaluamos el rebote
-    if (distFromCenter < MIN_DIST_FOR_COLLISION) {
+    // Si la pelota está muy cerca del centro, moverla normalmente
+    if (oldDist < 0.001) {
+      b.x += b.vx * speedScale;
+      b.y += b.vy * speedScale;
       return;
     }
 
-    // Si llegó o superó el borde:
-    if (distFromCenter + BALL_RADIUS > CIRCLE_RADIUS) {
-      // Ángulo del punto de impacto
-      const ballAngle = Math.atan2(dy, dx);
-      const normalizedBallAngle = (ballAngle + 2 * Math.PI) % (2 * Math.PI);
+    // Calcular vector de movimiento
+    const moveX = b.vx * speedScale;
+    const moveY = b.vy * speedScale;
+    const moveLen = Math.sqrt(moveX * moveX + moveY * moveY);
 
-      // Rango del paddle
-      const currentAngle = paddleAngle.current;
-      const paddleMinAngle = currentAngle - PADDLE_SIZE_RAD / 2;
-      const paddleMaxAngle = currentAngle + PADDLE_SIZE_RAD / 2;
+    // Si no hay movimiento, no hacer nada
+    if (moveLen < 0.001) {
+      return;
+    }
 
-      // Si la pelota está en el arco del paddle -> rebota
-      if (angleInRange(normalizedBallAngle, paddleMinAngle, paddleMaxAngle)) {
-        // Normal del punto de impacto
-        const normalX = dx / distFromCenter;
-        const normalY = dy / distFromCenter;
+    // Calcular nueva posición sin colisión
+    const newX = b.x + moveX;
+    const newY = b.y + moveY;
+    const newDx = newX - center.x;
+    const newDy = newY - center.y;
+    const newDist = Math.sqrt(newDx * newDx + newDy * newDy);
 
-        // Reflexión de velocidad
-        const dot = b.vx * normalX + b.vy * normalY;
-        b.vx = b.vx - 2 * dot * normalX;
-        b.vy = b.vy - 2 * dot * normalY;
+    // Si no hay colisión, mover normalmente
+    if (newDist < targetRadius) {
+      b.x = newX;
+      b.y = newY;
+      return;
+    }
 
-        // Ajustar posición exactamente dentro del círculo (sin sobresalir)
-        const factor = (CIRCLE_RADIUS - BALL_RADIUS) / distFromCenter;
-        b.x = center.x + dx * factor;
-        b.y = center.y + dy * factor;
+    // HAY COLISIÓN - Calcular punto exacto de intersección
+    let intersectionX, intersectionY;
+    let intersectionT = 1.0; // Fracción del movimiento usado (0-1)
 
-        // Aumentar puntuación
-        setScore(prev => prev + 1);
-      } else {
-        // No golpeó el paddle => game over
-        setGameOver(true);
-        // Al detenerse, dejamos la pelota donde está (podrías animar acá)
-        // No devolver velocidad, el loop se detendrá y la UI mostrará mensaje
+    // Calcular intersección usando ecuación cuadrática
+    // P(t) = P0 + t * v, donde t está en [0,1]
+    // |P(t) - center|^2 = targetRadius^2
+    const px = b.x - center.x;
+    const py = b.y - center.y;
+    const a = moveX * moveX + moveY * moveY;
+    const b_coeff = 2 * (px * moveX + py * moveY);
+    const c = px * px + py * py - targetRadius * targetRadius;
+    
+    const discriminant = b_coeff * b_coeff - 4 * a * c;
+    
+    if (discriminant >= 0 && a > 0.001) {
+      const sqrtDisc = Math.sqrt(discriminant);
+      const t1 = (-b_coeff - sqrtDisc) / (2 * a);
+      const t2 = (-b_coeff + sqrtDisc) / (2 * a);
+      
+      // Elegir el t válido más pequeño (primera intersección)
+      let t = 1;
+      if (t1 >= 0 && t1 <= 1) t = Math.min(t, t1);
+      if (t2 >= 0 && t2 <= 1) t = Math.min(t, t2);
+      
+      intersectionT = t;
+      intersectionX = b.x + moveX * t;
+      intersectionY = b.y + moveY * t;
+    } else {
+      // Fallback: colocar en el borde basado en posición actual
+      const factor = targetRadius / oldDist;
+      intersectionX = center.x + oldDx * factor;
+      intersectionY = center.y + oldDy * factor;
+      intersectionT = 0;
+    }
+
+    // Calcular normal en el punto de impacto
+    const impactDx = intersectionX - center.x;
+    const impactDy = intersectionY - center.y;
+    const impactDist = Math.sqrt(impactDx * impactDx + impactDy * impactDy);
+    
+    if (impactDist < 0.001) {
+      // Punto de impacto en el centro (no debería pasar)
+      b.x = newX;
+      b.y = newY;
+      return;
+    }
+
+    // Normal unitaria (apunta desde el centro hacia afuera)
+    const normalX = impactDx / impactDist;
+    const normalY = impactDy / impactDist;
+
+    // Calcular ángulo del punto de impacto para verificar si golpea el paddle
+    const ballAngle = Math.atan2(impactDy, impactDx);
+    const normalizedBallAngle = (ballAngle + 2 * Math.PI) % (2 * Math.PI);
+
+    // Rango del paddle
+    const currentAngle = paddleAngle.current;
+    const paddleMinAngle = currentAngle - PADDLE_SIZE_RAD / 2;
+    const paddleMaxAngle = currentAngle + PADDLE_SIZE_RAD / 2;
+
+    // Verificar si golpea el paddle
+    if (angleInRange(normalizedBallAngle, paddleMinAngle, paddleMaxAngle)) {
+      // REBOTE: Colocar pelota en el punto de intersección
+      b.x = intersectionX;
+      b.y = intersectionY;
+
+      // Guardar velocidad antes del rebote
+      const velXBefore = b.vx;
+      const velYBefore = b.vy;
+      
+      // Calcular producto punto: cuánto de la velocidad apunta en dirección de la normal (hacia afuera)
+      const dot = velXBefore * normalX + velYBefore * normalY;
+      
+      // Reflexión sobre la superficie curva: v' = v - 2(v·n)n
+      // Esto refleja el vector velocidad sobre el plano tangente al círculo
+      b.vx = velXBefore - 2 * dot * normalX;
+      b.vy = velYBefore - 2 * dot * normalY;
+
+      // Empujar pelota hacia adentro para evitar que quede atrapada en el borde
+      const pushInward = 3.0;
+      b.x -= normalX * pushInward;
+      b.y -= normalY * pushInward;
+
+      // Calcular movimiento restante del frame después del rebote
+      // intersectionT es qué fracción del movimiento original se usó (0-1)
+      const remainingFraction = 1 - intersectionT;
+      if (remainingFraction > 0.001) {
+        // Mover la pelota con la nueva velocidad reflejada por el tiempo restante
+        b.x += b.vx * speedScale * remainingFraction;
+        b.y += b.vy * speedScale * remainingFraction;
       }
+
+      // Aumentar puntuación
+      setScore(prev => prev + 1);
+    } else {
+      // No golpeó el paddle => game over
+      setGameOver(true);
+      b.x = intersectionX;
+      b.y = intersectionY;
     }
   }, [center.x, center.y]);
 
@@ -187,7 +277,7 @@ function Inicio() {
 
     // Pelota
     const b = ballRef.current;
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = '#00ff00'; // Verde
     ctx.beginPath();
     ctx.arc(b.x, b.y, BALL_RADIUS, 0, Math.PI * 2);
     ctx.fill();

@@ -2,6 +2,7 @@ import logo from './logo.svg';
 import './App.css';
 import Inicio from './comps/Inicio';
 import TowerDefense from './comps/towerDefense';
+import Pong from './comps/Pong';
 import { useState } from 'react';
 
 function App() {
@@ -21,7 +22,7 @@ function App() {
         </nav>
       </header>
       <div className='App-body'>
-        {(seccion == "Me" && <Inicio></Inicio>) || (seccion == "Proyectos" && <TowerDefense/>) || (seccion == "Experiencia" && <div>Página de Experiencia en construcción...</div>)}
+        {(seccion == "Me" && <Inicio></Inicio>) || (seccion == "Proyectos" && <TowerDefense/>) || (seccion == "Experiencia" && <Pong/>)}
       </div>
     </div>
   );

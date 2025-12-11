@@ -1,13 +1,13 @@
 import logo from './logo.svg';
 import './App.css';
-import Inicio from './comps/Inicio';
-import TowerDefense from './comps/towerDefense';
-import Pong from './comps/Pong';
+import SobreMi from './comps/SobreMi';
+import Experiencia from './comps/Experiencia';
+import Proyectos from './comps/Proyectos';
 import { useState } from 'react';
 
 function App() {
   const [seccion, setSeccion] = useState("Me");
-  
+
   const navClick = (e) => {
     setSeccion(e.target.getAttribute("value"));
     console.log(seccion);
@@ -22,7 +22,7 @@ function App() {
         </nav>
       </header>
       <div className='App-body'>
-        {(seccion == "Me" && <Inicio></Inicio>) || (seccion == "Proyectos" && <TowerDefense/>) || (seccion == "Experiencia" && <Pong/>)}
+        {(seccion == "Me" && <SobreMi />) || (seccion == "Proyectos" && <Proyectos />) || (seccion == "Experiencia" && <Experiencia />)}
       </div>
     </div>
   );

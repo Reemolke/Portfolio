@@ -56,14 +56,14 @@ function MusicPlayer() {
   };
 
   return (
-    <div className="music-player">
-      <h3>Reproductor de Música</h3>
-      <p>Sonando: {currentSong.title}</p>
+    <div className="music-player glass-panel" style={{ marginTop: '20px' }}>
+      <h3 style={{ color: 'var(--primary)' }}>Reproductor de Música</h3>
+      <p style={{ color: 'var(--text-muted)' }}>Sonando: <span style={{ color: 'var(--text-main)' }}>{currentSong.title}</span></p>
       <audio ref={audioRef} src={currentSong.src} />
-      <div className="controls">
-        <button onClick={playPrev}>Anterior</button>
-        <button onClick={togglePlayPause}>{isPlaying ? 'Pausa' : 'Play'}</button>
-        <button onClick={playNext}>Siguiente</button>
+      <div className="controls" style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '10px' }}>
+        <button className="btn btn-glass" onClick={playPrev}>Anterior</button>
+        <button className="btn btn-primary" onClick={togglePlayPause}>{isPlaying ? 'Pausa' : 'Play'}</button>
+        <button className="btn btn-glass" onClick={playNext}>Siguiente</button>
       </div>
     </div>
   );
@@ -168,19 +168,19 @@ function Inicio() {
     const a = moveX * moveX + moveY * moveY;
     const b_coeff = 2 * (px * moveX + py * moveY);
     const c = px * px + py * py - targetRadius * targetRadius;
-    
+
     const discriminant = b_coeff * b_coeff - 4 * a * c;
-    
+
     if (discriminant >= 0 && a > 0.001) {
       const sqrtDisc = Math.sqrt(discriminant);
       const t1 = (-b_coeff - sqrtDisc) / (2 * a);
       const t2 = (-b_coeff + sqrtDisc) / (2 * a);
-      
+
       // Elegir el t válido más pequeño (primera intersección)
       let t = 1;
       if (t1 >= 0 && t1 <= 1) t = Math.min(t, t1);
       if (t2 >= 0 && t2 <= 1) t = Math.min(t, t2);
-      
+
       intersectionT = t;
       intersectionX = b.x + moveX * t;
       intersectionY = b.y + moveY * t;
@@ -196,7 +196,7 @@ function Inicio() {
     const impactDx = intersectionX - center.x;
     const impactDy = intersectionY - center.y;
     const impactDist = Math.sqrt(impactDx * impactDx + impactDy * impactDy);
-    
+
     if (impactDist < 0.001) {
       // Punto de impacto en el centro (no debería pasar)
       b.x = newX;
@@ -226,10 +226,10 @@ function Inicio() {
       // Guardar velocidad antes del rebote
       const velXBefore = b.vx;
       const velYBefore = b.vy;
-      
+
       // Calcular producto punto: cuánto de la velocidad apunta en dirección de la normal (hacia afuera)
       const dot = velXBefore * normalX + velYBefore * normalY;
-      
+
       // Reflexión sobre la superficie curva: v' = v - 2(v·n)n
       // Esto refleja el vector velocidad sobre el plano tangente al círculo
       b.vx = velXBefore - 2 * dot * normalX;

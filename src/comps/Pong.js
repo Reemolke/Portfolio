@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 // --- Configuración del Juego ---
 const CIRCLE_RADIUS = 250;
 const BALL_RADIUS = 10;
-const PADDLE_SIZE_RAD = Math.PI / 6; // Tamaño del paddle (en radianes)
+const PADDLE_SIZE_RAD = Math.PI / 6;
 const PADDLE_THICKNESS = 12;
 
 // Ajustes de velocidad
@@ -12,300 +12,227 @@ const CENTER_X = 400;
 const CENTER_Y = 300;
 
 // Colores
-const COLOR_BG = '#0a0e27'; // Azul marino oscuro
-const COLOR_CIRCLE = '#1a1f3a'; // Azul marino
-const COLOR_BALL = '#ffffff'; // Blanco
-const COLOR_PADDLE = '#3b82f6'; // Azul brillante
-const COLOR_TEXT = '#ffffff'; // Blanco
+const COLOR_BG = '#0a0e27';
+const COLOR_CIRCLE = '#1a1f3a';
+const COLOR_BALL = '#ffffff';
+const COLOR_PADDLE = '#3b82f6';
+const COLOR_TEXT = '#ffffff';
 
-// Componente de Playlist de YouTube
-function YouTubePlaylist({ onVideoChange }) {
-  const [playlist, setPlaylist] = useState([]);
-  const [urlInput, setUrlInput] = useState('');
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [player, setPlayer] = useState(null);
-  const playerRef = useRef(null);
+// --- Componentes de Audio ---
 
-  // Extraer ID de video de YouTube desde URL
-  const extractVideoId = (url) => {
-    if (!url) return null;
-    
-    const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-      /youtube\.com\/watch\?.*v=([^&\n?#]+)/
-    ];
-    
-    for (const pattern of patterns) {
-      const match = url.match(pattern);
-      if (match && match[1]) {
-        return match[1];
-      }
-    }
-    return null;
-  };
+function AudioVisualizer({ analyserData }) {
+  const canvasRef = useRef(null);
 
-  // Agregar video a la playlist
-  const addToPlaylist = () => {
-    if (!urlInput.trim()) return;
-    
-    const videoId = extractVideoId(urlInput.trim());
-    if (!videoId) {
-      alert('URL de YouTube no válida. Usa un enlace como: https://www.youtube.com/watch?v=VIDEO_ID');
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const radius = 50; // Radio del círculo central
+
+    // Limpiar
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#111633';
+    ctx.fillRect(0, 0, width, height);
+
+    if (!analyserData || analyserData.length === 0) {
+      // Dibujar círculo base estático si no hay data
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1f3a';
+      ctx.fill();
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 2;
+      ctx.stroke();
       return;
     }
 
-    const newVideo = {
-      id: Date.now(),
-      videoId: videoId,
-      url: urlInput.trim(),
-      title: `Video ${playlist.length + 1}`
-    };
+    // Dibujar forma de onda continua circular con simetría cuádruple (Arriba/Abajo reflejados, Izq/Der reflejados)
+    // Bass en Top y Bottom. Treble en Left y Right.
+    // Esto asegura que "lo mismo que pase arriba pase abajo" y el "inicio" (Bass) esté en Top-Mid.
 
-    setPlaylist([...playlist, newVideo]);
-    setUrlInput('');
+    const barCount = analyserData.length;
 
-    // Si es el primer video, reproducirlo automáticamente
-    if (playlist.length === 0) {
-      setCurrentIndex(0);
-      if (onVideoChange) {
-        onVideoChange(newVideo.videoId);
-      }
-    }
-  };
+    ctx.beginPath();
 
-  // Eliminar video de la playlist
-  const removeFromPlaylist = (id) => {
-    const newPlaylist = playlist.filter(v => v.id !== id);
-    setPlaylist(newPlaylist);
-    
-    if (currentIndex >= newPlaylist.length && newPlaylist.length > 0) {
-      setCurrentIndex(newPlaylist.length - 1);
-      if (onVideoChange) {
-        onVideoChange(newPlaylist[newPlaylist.length - 1].videoId);
-      }
-    } else if (newPlaylist.length === 0) {
-      setCurrentIndex(0);
-      if (onVideoChange) {
-        onVideoChange(null);
-      }
-    }
-  };
+    // Vamos a dibujar el loop completo en 4 cuadrantes.
 
-  // Cambiar a siguiente video
-  const playNext = () => {
-    if (playlist.length === 0) return;
-    const nextIndex = (currentIndex + 1) % playlist.length;
-    setCurrentIndex(nextIndex);
-    if (onVideoChange) {
-      onVideoChange(playlist[nextIndex].videoId);
-    }
-  };
+    // 1. Top (Bass) -> Right (Treble)
+    for (let i = 0; i < barCount; i++) {
+      const value = analyserData[i];
+      const trebleBoost = 1 + (i / barCount) * 1.5;
+      const barHeight = (value / 255) * 90 * trebleBoost;
 
-  // Cambiar a video anterior
-  const playPrev = () => {
-    if (playlist.length === 0) return;
-    const prevIndex = (currentIndex - 1 + playlist.length) % playlist.length;
-    setCurrentIndex(prevIndex);
-    if (onVideoChange) {
-      onVideoChange(playlist[prevIndex].videoId);
-    }
-  };
+      // -PI/2 (Top) -> 0 (Right)
+      const angle = -Math.PI / 2 + (i / barCount) * (Math.PI / 2);
 
-  // Reproducir video específico
-  const playVideo = (index) => {
-    setCurrentIndex(index);
-    if (onVideoChange) {
-      onVideoChange(playlist[index].videoId);
-    }
-  };
+      const r = radius + barHeight;
+      const x = centerX + Math.cos(angle) * r;
+      const y = centerY + Math.sin(angle) * r;
 
-  // Cargar YouTube IFrame API
-  useEffect(() => {
-    if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
 
-    const initializePlayer = () => {
-      if (playlist.length > 0 && playlist[currentIndex] && !player && document.getElementById('youtube-player')) {
-        const ytPlayer = new window.YT.Player('youtube-player', {
-          height: '200',
-          width: '100%',
-          videoId: playlist[currentIndex].videoId,
-          playerVars: {
-            autoplay: 0,
-            controls: 1,
-            modestbranding: 1,
-            rel: 0
-          },
-          events: {
-            onStateChange: (event) => {
-              // Cuando el video termina, reproducir siguiente
-              if (event.data === window.YT.PlayerState.ENDED && playlist.length > 1) {
-                const nextIndex = (currentIndex + 1) % playlist.length;
-                setCurrentIndex(nextIndex);
-                if (onVideoChange) {
-                  onVideoChange(playlist[nextIndex].videoId);
-                }
-              }
-            }
-          }
-        });
-        setPlayer(ytPlayer);
-      }
-    };
+    // 2. Right (Treble) -> Bottom (Bass)
+    for (let i = barCount - 1; i >= 0; i--) {
+      const value = analyserData[i];
+      const trebleBoost = 1 + (i / barCount) * 1.5;
+      const barHeight = (value / 255) * 90 * trebleBoost;
 
-    if (window.YT && window.YT.Player) {
-      initializePlayer();
-    } else {
-      window.onYouTubeIframeAPIReady = initializePlayer;
-    }
-  }, []);
+      // 0 (Right) -> PI/2 (Bottom)
+      // Mapeo inverso de i
+      const normalizedI = (barCount - 1 - i) / barCount;
+      const angle = 0 + normalizedI * (Math.PI / 2);
 
-  // Inicializar reproductor cuando se agrega el primer video
-  useEffect(() => {
-    if (playlist.length > 0 && playlist[currentIndex] && !player && window.YT && window.YT.Player && document.getElementById('youtube-player')) {
-      const ytPlayer = new window.YT.Player('youtube-player', {
-        height: '200',
-        width: '100%',
-        videoId: playlist[currentIndex].videoId,
-        playerVars: {
-          autoplay: 0,
-          controls: 1,
-          modestbranding: 1,
-          rel: 0
-        },
-        events: {
-          onStateChange: (event) => {
-            if (event.data === window.YT.PlayerState.ENDED && playlist.length > 1) {
-              const nextIndex = (currentIndex + 1) % playlist.length;
-              setCurrentIndex(nextIndex);
-              if (onVideoChange) {
-                onVideoChange(playlist[nextIndex].videoId);
-              }
-            }
-          }
-        }
-      });
-      setPlayer(ytPlayer);
+      const r = radius + barHeight;
+      const x = centerX + Math.cos(angle) * r;
+      const y = centerY + Math.sin(angle) * r;
+      ctx.lineTo(x, y);
     }
-  }, [playlist.length]);
 
-  // Actualizar reproductor cuando cambia el video
-  useEffect(() => {
-    if (player && playlist.length > 0 && playlist[currentIndex]) {
-      try {
-        player.loadVideoById(playlist[currentIndex].videoId);
-      } catch (e) {
-        console.error('Error al cargar video:', e);
-      }
+    // 3. Bottom (Bass) -> Left (Treble)
+    for (let i = 0; i < barCount; i++) {
+      const value = analyserData[i];
+      const trebleBoost = 1 + (i / barCount) * 1.5;
+      const barHeight = (value / 255) * 90 * trebleBoost;
+
+      // PI/2 (Bottom) -> PI (Left)
+      const angle = Math.PI / 2 + (i / barCount) * (Math.PI / 2);
+
+      const r = radius + barHeight;
+      const x = centerX + Math.cos(angle) * r;
+      const y = centerY + Math.sin(angle) * r;
+      ctx.lineTo(x, y);
     }
-  }, [currentIndex, player]);
+
+    // 4. Left (Treble) -> Top (Bass)
+    for (let i = barCount - 1; i >= 0; i--) {
+      const value = analyserData[i];
+      const trebleBoost = 1 + (i / barCount) * 1.5;
+      const barHeight = (value / 255) * 90 * trebleBoost;
+
+      // PI (Left) -> 3PI/2 (Top)
+      const normalizedI = (barCount - 1 - i) / barCount;
+      const angle = Math.PI + normalizedI * (Math.PI / 2);
+
+      const r = radius + barHeight;
+      const x = centerX + Math.cos(angle) * r;
+      const y = centerY + Math.sin(angle) * r;
+      ctx.lineTo(x, y);
+    }
+
+    ctx.closePath();
+
+    // Estilo: Gradiente Vertical (Rojo Arriba -> Verde Abajo)
+    const gradient = ctx.createLinearGradient(centerX, centerY - radius, centerX, centerY + radius);
+    gradient.addColorStop(0, '#ff0000'); // Rojo (Top)
+    gradient.addColorStop(0.5, '#ffff00'); // Amarillo (Mid)
+    gradient.addColorStop(1, '#00ff00'); // Verde (Bottom)
+
+    // Relleno con opacidad
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Círculo central encima
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius * 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = '#111633';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }, [analyserData]);
 
   return (
-    <div style={{
+    <div className="glass-panel" style={{
+      width: '250px',
+      height: '300px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '10px',
+      alignItems: 'center' // Centrar contenido
+    }}>
+      <h3 style={{ margin: 0, color: 'white', fontSize: '1rem', textAlign: 'center' }}>
+        🔮 Visualizer
+      </h3>
+      <canvas
+        ref={canvasRef}
+        width={230}
+        height={230} // Cuadrado para que el círculo quede bien
+        style={{ width: '230px', height: '230px' }}
+      />
+    </div>
+  );
+}
+
+function MP3Playlist({ playlist, setPlaylist, currentIndex, onDelete, playTrack }) {
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length > 0) {
+      // Crear URLs para los archivos
+      const newTracks = files.map(file => ({
+        id: Date.now() + Math.random(),
+        title: file.name.replace(/\.[^/.]+$/, ""),
+        file: file,
+        url: URL.createObjectURL(file)
+      }));
+      setPlaylist(prev => [...prev, ...newTracks]);
+    }
+    // Limpiar input
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  return (
+    <div className="glass-panel" style={{
       width: '350px',
       height: '600px',
-      backgroundColor: '#1a1f3a',
-      borderRadius: '10px',
-      padding: '15px',
       display: 'flex',
       flexDirection: 'column',
       gap: '15px',
       overflow: 'hidden'
     }}>
-      <h3 style={{ 
-        margin: '0 0 10px 0', 
-        color: '#ffffff', 
+      <h3 style={{
+        margin: '0 0 10px 0',
+        color: '#ffffff',
         fontSize: '1.2rem',
         textAlign: 'center'
       }}>
-        🎵 Playlist de YouTube
+        🎵 Playlist MP3
       </h3>
 
-      {/* Input para agregar videos */}
-      <div style={{ display: 'flex', gap: '8px' }}>
+      {/* Botón Upload */}
+      <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
         <input
-          type="text"
-          value={urlInput}
-          onChange={(e) => setUrlInput(e.target.value)}
-          onKeyPress={(e) => e.key === 'Enter' && addToPlaylist()}
-          placeholder="Pega URL de YouTube..."
-          style={{
-            flex: 1,
-            padding: '8px 12px',
-            fontSize: '0.9rem',
-            border: '2px solid #0a0e27',
-            borderRadius: '20px',
-            backgroundColor: '#0a0e27',
-            color: 'white',
-            outline: 'none'
-          }}
+          type="file"
+          accept="audio/mp3,audio/*"
+          multiple
+          onChange={handleFileChange}
+          style={{ display: 'none' }}
+          ref={fileInputRef}
         />
         <button
-          onClick={addToPlaylist}
-          style={{
-            padding: '8px 15px',
-            backgroundColor: '#3b82f6',
-            color: 'white',
-            border: 'none',
-            borderRadius: '20px',
-            cursor: 'pointer',
-            fontSize: '0.9rem',
-            fontWeight: 'bold'
-          }}
+          onClick={() => fileInputRef.current?.click()}
+          className="btn btn-primary"
+          style={{ width: '100%' }}
         >
-          +
+          📂 Agregar Canciones
         </button>
       </div>
 
-      {/* Reproductor de YouTube */}
-      {playlist.length > 0 && (
-        <div>
-          <div id="youtube-player" style={{ borderRadius: '8px', overflow: 'hidden' }}></div>
-          <div style={{ 
-            display: 'flex', 
-            justifyContent: 'center', 
-            gap: '10px', 
-            marginTop: '10px' 
-          }}>
-            <button
-              onClick={playPrev}
-              disabled={playlist.length <= 1}
-              style={{
-                padding: '6px 12px',
-                backgroundColor: playlist.length <= 1 ? '#444' : '#3b82f6',
-                color: 'white',
-                border: 'none',
-                borderRadius: '15px',
-                cursor: playlist.length <= 1 ? 'not-allowed' : 'pointer',
-                fontSize: '0.85rem'
-              }}
-            >
-              ⏮ Anterior
-            </button>
-            <button
-              onClick={playNext}
-              disabled={playlist.length <= 1}
-              style={{
-                padding: '6px 12px',
-                backgroundColor: playlist.length <= 1 ? '#444' : '#3b82f6',
-                color: 'white',
-                border: 'none',
-                borderRadius: '15px',
-                cursor: playlist.length <= 1 ? 'not-allowed' : 'pointer',
-                fontSize: '0.85rem'
-              }}
-            >
-              Siguiente ⏭
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Lista de videos */}
+      {/* Lista de Reproducción */}
       <div style={{
         flex: 1,
         overflowY: 'auto',
@@ -314,58 +241,49 @@ function YouTubePlaylist({ onVideoChange }) {
         gap: '8px'
       }}>
         {playlist.length === 0 ? (
-          <p style={{ 
-            textAlign: 'center', 
-            color: '#888', 
+          <p style={{
+            textAlign: 'center',
+            color: '#888',
             fontSize: '0.9rem',
             marginTop: '20px'
           }}>
-            Agrega videos de YouTube para crear tu playlist
+            Sube archivos MP3 para jugar
           </p>
         ) : (
-          playlist.map((video, index) => (
+          playlist.map((track, index) => (
             <div
-              key={video.id}
-              onClick={() => playVideo(index)}
+              key={track.id}
               style={{
                 padding: '10px',
-                backgroundColor: index === currentIndex ? '#3b82f6' : '#0a0e27',
+                backgroundColor: index === currentIndex ? 'rgba(59, 130, 246, 0.2)' : 'rgba(255,255,255,0.05)',
                 borderRadius: '8px',
-                cursor: 'pointer',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: '10px',
-                border: index === currentIndex ? '2px solid #3b82f6' : '2px solid transparent'
+                border: index === currentIndex ? '1px solid var(--primary)' : '1px solid transparent',
+                cursor: 'pointer'
               }}
+              onClick={() => playTrack(index)} // Make track clickable
             >
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ 
-                  margin: 0, 
-                  color: '#ffffff', 
+                <p style={{
+                  margin: 0,
+                  color: '#ffffff',
                   fontSize: '0.85rem',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
+                  whiteSpace: 'nowrap',
+                  fontWeight: index === currentIndex ? 'bold' : 'normal'
                 }}>
                   {index === currentIndex && '▶ '}
-                  {video.title}
-                </p>
-                <p style={{ 
-                  margin: '4px 0 0 0', 
-                  color: '#888', 
-                  fontSize: '0.7rem',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}>
-                  {video.videoId}
+                  {track.title}
                 </p>
               </div>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  removeFromPlaylist(video.id);
+                  onDelete(track.id);
                 }}
                 style={{
                   padding: '4px 8px',
@@ -387,6 +305,8 @@ function YouTubePlaylist({ onVideoChange }) {
   );
 }
 
+// --- Main Pong Component ---
+
 function Pong() {
   const canvasRef = useRef(null);
   const rafRef = useRef(null);
@@ -396,10 +316,29 @@ function Pong() {
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(true);
 
-  // Refs para la lógica
-  const paddleAngle = useRef(Math.PI / 2); // Ángulo del paddle (0 = derecha, PI/2 = abajo)
-  const paddleAnglePrev = useRef(Math.PI / 2); // Ángulo anterior del paddle para calcular velocidad
-  const paddleAngularVelocity = useRef(0); // Velocidad angular del paddle (rad/s)
+  // Estado de Audio
+  const [playlist, setPlaylist] = useState([]);
+  const [currentSongIndex, setCurrentSongIndex] = useState(0);
+  const [analyserData, setAnalyserData] = useState([]); // Datos para el visualizador
+
+  // Refs de Audio
+  const audioContextRef = useRef(null);
+  const analyserRef = useRef(null);
+  const sourceRef = useRef(null);
+  const audioBufferRef = useRef(null);
+  const startTimeRef = useRef(0);
+  const isPlayingRef = useRef(false);
+
+  // Refs para análisis de ritmo (Beat Detection)
+  const beatTimeRef = useRef(0);       // Momento del último beat (segundos)
+  const beatIntervalRef = useRef(0);   // Intervalo estimado entre beats (segundos)
+  const isBeatRef = useRef(false);     // Flag para evitar múltiples triggers por un solo golpe
+  const audioEnergyRef = useRef(0);    // Energía promedio (para fallback/speed)
+
+  // Refs para la lógica del juego
+  const paddleAngle = useRef(Math.PI / 2);
+  const paddleAnglePrev = useRef(Math.PI / 2);
+  const paddleAngularVelocity = useRef(0);
   const ballRef = useRef({
     x: CENTER_X,
     y: CENTER_Y,
@@ -407,33 +346,281 @@ function Pong() {
     vy: 0,
   });
 
+  // Efectos visuales & Inputs
+  const ripplesRef = useRef([]);
+  const keysPressed = useRef({});
+
   const center = { x: CENTER_X, y: CENTER_Y };
 
-  // Inicializar la pelota
+  // --- AUDIO LOGIC ---
+
+  // Inicializar Contexto de Audio
+  const initAudio = () => {
+    if (!audioContextRef.current) {
+      audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      analyserRef.current = audioContextRef.current.createAnalyser();
+      analyserRef.current.fftSize = 256; // Aumentar resolución para mejor detección de bajos
+      analyserRef.current.smoothingTimeConstant = 0.8;
+    }
+  };
+
+  // Cargar y reproducir track
+  const playTrack = async (index) => {
+    if (!playlist[index] || !audioContextRef.current) return;
+
+    // Resetear contadores de ritmo
+    beatIntervalRef.current = 0;
+    beatTimeRef.current = 0;
+
+    // Detener audio anterior si existe
+    if (sourceRef.current) {
+      try { sourceRef.current.stop(); } catch (e) { }
+    }
+
+    try {
+      const response = await fetch(playlist[index].url);
+      const arrayBuffer = await response.arrayBuffer();
+      const decodedBuffer = await audioContextRef.current.decodeAudioData(arrayBuffer);
+
+      audioBufferRef.current = decodedBuffer;
+      startPlayback(decodedBuffer);
+    } catch (error) {
+      console.error("Error reproduciendo audio:", error);
+    }
+  };
+
+  const startPlayback = (buffer) => {
+    if (!audioContextRef.current) return;
+
+    const source = audioContextRef.current.createBufferSource();
+    source.buffer = buffer;
+
+    // Conectar: Source -> Analyser -> Destination
+    source.connect(analyserRef.current);
+    analyserRef.current.connect(audioContextRef.current.destination);
+
+    source.onended = () => {
+      if (isPlayingRef.current) {
+        handleSongEnd();
+      }
+    };
+
+    source.start(0);
+    sourceRef.current = source;
+    startTimeRef.current = audioContextRef.current.currentTime;
+  };
+
+  const stopAudio = () => {
+    if (sourceRef.current) {
+      try { sourceRef.current.stop(); } catch (e) { }
+      sourceRef.current = null;
+    }
+    isPlayingRef.current = false;
+  };
+
+  const handleSongEnd = () => {
+    // Lógica de playlist: Siguiente o Loop
+    if (playlist.length === 0) return;
+
+    let nextIndex = 0;
+    if (playlist.length > 1) {
+      nextIndex = (currentSongIndex + 1) % playlist.length;
+    } else {
+      // Loop misma canción
+      nextIndex = 0;
+    }
+
+    setCurrentSongIndex(nextIndex);
+    // IMPORTANTE: Solo reproducir automáticamente si el juego sigue activo
+    if (!gameOver) {
+      playTrack(nextIndex);
+    }
+  };
+
+  // Efecto para analizar audio en el loop
+  const updateAudioAnalysis = () => {
+    if (analyserRef.current && isPlayingRef.current && audioContextRef.current) {
+      const bufferLength = analyserRef.current.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+      analyserRef.current.getByteFrequencyData(dataArray);
+
+      // --- BEAT DETECTION (Bass Only) ---
+      // Analizar solo bajas frecuencias (Bass) ~20Hz - ~150Hz
+      const bassEnergy = dataArray[0] + dataArray[1] + dataArray[2];
+      const threshold = 550;
+
+      const currentTime = audioContextRef.current.currentTime;
+
+      if (bassEnergy > threshold && !isBeatRef.current) {
+        isBeatRef.current = true;
+
+        if (beatTimeRef.current > 0) {
+          const interval = currentTime - beatTimeRef.current;
+          // Filtrar intervalos irreales para Bass (300ms - 2s)
+          if (interval > 0.3 && interval < 2.0) {
+            if (beatIntervalRef.current === 0) {
+              beatIntervalRef.current = interval;
+            } else {
+              beatIntervalRef.current = beatIntervalRef.current * 0.7 + interval * 0.3;
+            }
+          }
+        }
+        beatTimeRef.current = currentTime;
+
+      } else if (bassEnergy < threshold * 0.9) {
+        isBeatRef.current = false;
+      }
+      // --- END BEAT DETECTION ---
+
+      // Calcular energía promedio general para fallback
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) {
+        sum += dataArray[i];
+      }
+      audioEnergyRef.current = sum / dataArray.length;
+
+      setAnalyserData(Array.from(dataArray));
+    } else {
+      audioEnergyRef.current = 0;
+    }
+  };
+
+  // Efecto para manejar cambios en currentSongIndex cuando estamos jugando
+  useEffect(() => {
+    if (!gameOver && isPlayingRef.current) {
+      // Si cambiamos de índice manualmente o por código, reproducir
+      // playTrack(currentSongIndex); // Esto podría causar loops si no tenemos cuidado
+    }
+  }, [currentSongIndex, gameOver]);
+
+
+  // --- INPUT & KEYBOARD HANDLING ---
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      keysPressed.current[e.key.toLowerCase()] = true;
+    };
+    const handleKeyUp = (e) => {
+      keysPressed.current[e.key.toLowerCase()] = false;
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  // --- GAME LOGIC ---
+
   const resetBall = useCallback((speed = INITIAL_SPEED) => {
     const angle = Math.random() * Math.PI * 2;
     ballRef.current.x = center.x;
     ballRef.current.y = center.y;
     ballRef.current.vx = Math.cos(angle) * speed;
     ballRef.current.vy = Math.sin(angle) * speed;
-  }, []);
+  }, [center.x, center.y]);
 
-  // Función de actualización de física
   const updatePhysics = useCallback((dt) => {
-    // Calcular velocidad angular del paddle
+    // --- KEYBOARD PADDLE CONTROL ---
+    const speed = 4.5 * dt; // Velocidad angular
+    if (keysPressed.current['arrowleft'] || keysPressed.current['a']) {
+      paddleAngle.current -= speed;
+    }
+    if (keysPressed.current['arrowright'] || keysPressed.current['d']) {
+      paddleAngle.current += speed;
+    }
+
+    // --- RIPPLES UPDATE ---
+    // Actualizar ripples (crecer y desvanecer)
+    for (let i = ripplesRef.current.length - 1; i >= 0; i--) {
+      const r = ripplesRef.current[i];
+      r.radius += dt * 100; // Velocidad de expansión
+      r.opacity -= dt * 1.5;  // Velocidad de desvanecimiento
+      if (r.opacity <= 0) {
+        ripplesRef.current.splice(i, 1);
+      }
+    }
+
+    // ... misma física ...
     const angleDiff = paddleAngle.current - paddleAnglePrev.current;
-    // Normalizar la diferencia de ángulo al rango [-PI, PI]
     let normalizedDiff = angleDiff;
     if (normalizedDiff > Math.PI) normalizedDiff -= 2 * Math.PI;
     if (normalizedDiff < -Math.PI) normalizedDiff += 2 * Math.PI;
-    paddleAngularVelocity.current = normalizedDiff / dt; // rad/s
+    paddleAngularVelocity.current = normalizedDiff / dt;
     paddleAnglePrev.current = paddleAngle.current;
 
     const b = ballRef.current;
-    const speedScale = dt * 60;
+
+    // --- DIFFICULTY & PHYSICS ---
+    // Aumentar velocidad base cada 10 puntos (+15% por nivel)
+    const difficultyLevel = Math.floor(score / 10);
+    const difficultyMultiplier = 1 + (difficultyLevel * 0.15);
+
+    let speedScale = dt * 60;
+    const energy = audioEnergyRef.current || 0;
+
+    if (beatIntervalRef.current > 0 && audioContextRef.current) {
+      // MODO BASS PREDICTIVO
+      const currentTime = audioContextRef.current.currentTime;
+      const timeSinceLastBeat = currentTime - beatTimeRef.current;
+      const interval = beatIntervalRef.current;
+
+      // Predecir próximo beat
+      let timeToNextBeat = interval - (timeSinceLastBeat % interval);
+      if (timeToNextBeat < 0.1) timeToNextBeat += interval;
+
+      const rCurrent = Math.sqrt((b.x - center.x) ** 2 + (b.y - center.y) ** 2);
+      const rTarget = CIRCLE_RADIUS - BALL_RADIUS;
+      const distRemaining = rTarget - rCurrent;
+
+      let targetSpeedPxPerSec = distRemaining / timeToNextBeat;
+
+      // Calcular velocidad MÍNIMA basada en dificultad
+      // La pelota NUNCA debe ir más lento que su nivel de dificultad actual
+      const BASE_MIN = 150 * difficultyMultiplier;
+      const BASE_MAX = 1200 * difficultyMultiplier;
+
+      const movingOutward = ((b.x - center.x) * b.vx + (b.y - center.y) * b.vy) > 0;
+
+      if (movingOutward && distRemaining > 0) {
+        // Ajustar velocidad para el beat, pero respetando límites de dificultad
+        targetSpeedPxPerSec = Math.max(BASE_MIN, Math.min(targetSpeedPxPerSec, BASE_MAX));
+
+        const currentSpeed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 0.1;
+        const newSpeed = targetSpeedPxPerSec / 60;
+
+        const scale = newSpeed / currentSpeed;
+        const lerpFactor = 0.1;
+        b.vx += (b.vx * scale - b.vx) * lerpFactor;
+        b.vy += (b.vy * scale - b.vy) * lerpFactor;
+      } else {
+        // Retorno al centro: velocidad reactiva + dificultad
+        const normalSpeed = 3.5 * difficultyMultiplier * (1 + (energy / 255));
+        const currentSpeed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 0.1;
+        const scale = normalSpeed / currentSpeed;
+        b.vx *= scale;
+        b.vy *= scale;
+      }
+
+    } else {
+      // FALLBACK: Sin ritmo detectado
+      const audioBoost = (energy / 255) * 1.5;
+      const targetMultiplier = difficultyMultiplier + audioBoost;
+
+      const currentSpeed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      const targetSpeed = INITIAL_SPEED * targetMultiplier;
+
+      const scale = targetSpeed / currentSpeed;
+      b.vx += (b.vx * scale - b.vx) * 0.1;
+      b.vy += (b.vy * scale - b.vy) * 0.1;
+    }
+    // ---------------------------
+
     const targetRadius = CIRCLE_RADIUS - BALL_RADIUS;
 
-    // Posición actual relativa al centro
     const oldDx = b.x - center.x;
     const oldDy = b.y - center.y;
     const oldDist = Math.sqrt(oldDx * oldDx + oldDy * oldDy);
@@ -444,7 +631,6 @@ function Pong() {
       return;
     }
 
-    // Calcular nueva posición
     const moveX = b.vx * speedScale;
     const moveY = b.vy * speedScale;
     const moveLen = Math.sqrt(moveX * moveX + moveY * moveY);
@@ -457,23 +643,21 @@ function Pong() {
     const newDy = newY - center.y;
     const newDist = Math.sqrt(newDx * newDx + newDy * newDy);
 
-    // Si no hay colisión, mover normalmente
     if (newDist < targetRadius) {
       b.x = newX;
       b.y = newY;
       return;
     }
 
-    // HAY COLISIÓN - Calcular punto de intersección
     const px = b.x - center.x;
     const py = b.y - center.y;
     const a = moveX * moveX + moveY * moveY;
     const b_coeff = 2 * (px * moveX + py * moveY);
     const c = px * px + py * py - targetRadius * targetRadius;
-    
+
     const discriminant = b_coeff * b_coeff - 4 * a * c;
     let intersectionX, intersectionY;
-    
+
     if (discriminant >= 0 && a > 0.001) {
       const sqrtDisc = Math.sqrt(discriminant);
       const t1 = (-b_coeff - sqrtDisc) / (2 * a);
@@ -489,11 +673,10 @@ function Pong() {
       intersectionY = center.y + oldDy * factor;
     }
 
-    // Calcular ángulo del punto de impacto
     const impactDx = intersectionX - center.x;
     const impactDy = intersectionY - center.y;
     const impactDist = Math.sqrt(impactDx * impactDx + impactDy * impactDy);
-    
+
     if (impactDist < 0.001) {
       b.x = newX;
       b.y = newY;
@@ -503,12 +686,10 @@ function Pong() {
     const ballAngle = Math.atan2(impactDy, impactDx);
     const normalizedBallAngle = (ballAngle + 2 * Math.PI) % (2 * Math.PI);
 
-    // Rango del paddle
     const currentAngle = paddleAngle.current;
     const paddleMinAngle = currentAngle - PADDLE_SIZE_RAD / 2;
     const paddleMaxAngle = currentAngle + PADDLE_SIZE_RAD / 2;
 
-    // Verificar si golpea el paddle
     const angleInRange = (angle, start, end) => {
       const TWO_PI = Math.PI * 2;
       angle = (angle + TWO_PI) % TWO_PI;
@@ -521,60 +702,45 @@ function Pong() {
     };
 
     if (angleInRange(normalizedBallAngle, paddleMinAngle, paddleMaxAngle)) {
-      // REBOTE: Colocar pelota en el punto de intersección
       b.x = intersectionX;
       b.y = intersectionY;
 
-      // Calcular normal del círculo (radial desde el centro)
+      // CREAR RIPPLE (Onda expansiva)
+      ripplesRef.current.push({
+        x: intersectionX,
+        y: intersectionY,
+        radius: 10,
+        opacity: 1
+      });
+
       const circleNormalX = impactDx / impactDist;
       const circleNormalY = impactDy / impactDist;
 
-      // Calcular dirección tangente del PADDLE basada en su ángulo (currentAngle)
-      // La tangente es perpendicular a la normal radial en el ángulo del paddle
-      const paddleTangentX = -Math.sin(currentAngle); // Tangente al círculo en currentAngle
+      const paddleTangentX = -Math.sin(currentAngle);
       const paddleTangentY = Math.cos(currentAngle);
 
-      // Velocidad antes del rebote
       const velXBefore = b.vx;
       const velYBefore = b.vy;
       const velLen = Math.sqrt(velXBefore * velXBefore + velYBefore * velYBefore);
 
-      // Descomponer velocidad en componentes:
-      // 1. Normal (radial, hacia afuera) - se invierte
-      // 2. Tangente (a lo largo del paddle en currentAngle) - se mantiene
       const dotNormal = velXBefore * circleNormalX + velYBefore * circleNormalY;
       const dotTangent = velXBefore * paddleTangentX + velYBefore * paddleTangentY;
 
-      // El rebote funciona como trampolín:
-      // - La componente tangente (según el ángulo del paddle) se mantiene
-      // - La componente normal se invierte (rebota hacia adentro)
-      // Esto hace que el ángulo del paddle afecte significativamente la dirección del rebote
       b.vx = dotTangent * paddleTangentX - dotNormal * circleNormalX;
       b.vy = dotTangent * paddleTangentY - dotNormal * circleNormalY;
 
-      // Aplicar efecto de velocidad del paddle (spin/efecto Magnus)
-      // Si el paddle se mueve hacia la izquierda (sentido antihorario, velocidad angular negativa),
-      // el rebote debe tener más efecto hacia la derecha (sentido horario)
-      // Factor de influencia de la velocidad del paddle (ajustable)
-      const paddleSpeedInfluence = 0.4; // 0.0 a 1.0 - qué tan fuerte es el efecto
+      const paddleSpeedInfluence = 0.4;
       const angularVel = paddleAngularVelocity.current;
-      
-      if (Math.abs(angularVel) > 0.1) { // Solo aplicar si hay movimiento significativo
-        // La velocidad angular del paddle afecta la componente tangente
-        // Si el paddle se mueve en sentido antihorario (izquierda), añadimos velocidad en sentido horario (derecha)
-        // y viceversa
+
+      if (Math.abs(angularVel) > 0.1) {
         const spinEffect = angularVel * paddleSpeedInfluence;
-        
-        // Aplicar el efecto de spin: modificar la componente tangente
-        // El spin se aplica perpendicular a la tangente del paddle
-        const spinX = -paddleTangentY * spinEffect; // Perpendicular a la tangente
+        const spinX = -paddleTangentY * spinEffect;
         const spinY = paddleTangentX * spinEffect;
-        
+
         b.vx += spinX;
         b.vy += spinY;
       }
 
-      // Mantener la magnitud de la velocidad
       const newVelLen = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
       if (newVelLen > 0.001 && velLen > 0.001) {
         const scale = velLen / newVelLen;
@@ -582,46 +748,48 @@ function Pong() {
         b.vy *= scale;
       }
 
-      // Empujar pelota hacia adentro usando la normal del círculo
       const pushInward = 4.0;
       b.x -= circleNormalX * pushInward;
       b.y -= circleNormalY * pushInward;
 
-      // Aumentar puntuación
       setScore(prev => prev + 1);
     } else {
-      // No golpeó el paddle => game over
       setGameOver(true);
       b.x = intersectionX;
       b.y = intersectionY;
+      stopAudio(); // Detener música al morir
     }
-  }, []);
+  }, [center.x, center.y, resetBall]); // Dependencia beatMode eliminada
 
-  // Función de dibujo
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
-    // Limpiar canvas
     ctx.fillStyle = COLOR_BG;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Dibujar círculo exterior
+    // DIBUJAR RIPPLES
+    ripplesRef.current.forEach(r => {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${r.opacity})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
     ctx.strokeStyle = COLOR_CIRCLE;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(center.x, center.y, CIRCLE_RADIUS, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Dibujar pelota
     const b = ballRef.current;
     ctx.fillStyle = COLOR_BALL;
     ctx.beginPath();
     ctx.arc(b.x, b.y, BALL_RADIUS, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dibujar paddle (trampolín)
     const angle = paddleAngle.current;
     const startAngle = angle - PADDLE_SIZE_RAD / 2;
     const endAngle = angle + PADDLE_SIZE_RAD / 2;
@@ -639,19 +807,22 @@ function Pong() {
     );
     ctx.stroke();
 
-    // Dibujar puntuación
     ctx.fillStyle = COLOR_TEXT;
     ctx.font = 'bold 28px Arial';
     ctx.textAlign = 'center';
     ctx.fillText(`Puntuación: ${score}`, center.x, 40);
 
-    // Mensajes de inicio / game over
     if (gameOver) {
       ctx.textAlign = 'center';
       if (score === 0) {
         ctx.fillStyle = COLOR_PADDLE;
         ctx.font = 'bold 32px Arial';
         ctx.fillText('Click para Empezar', center.x, center.y);
+        if (playlist.length === 0) {
+          ctx.font = '16px Arial';
+          ctx.fillStyle = '#888';
+          ctx.fillText('(Agrega música primero)', center.x, center.y + 30);
+        }
       } else {
         ctx.fillStyle = '#ef4444';
         ctx.font = 'bold 36px Arial';
@@ -660,9 +831,8 @@ function Pong() {
         ctx.fillText('Click para reiniciar', center.x, center.y + 40);
       }
     }
-  }, [score, gameOver]);
+  }, [score, gameOver, playlist.length, center.x, center.y]);
 
-  // Loop principal
   const loop = useCallback((time) => {
     if (lastTimeRef.current == null) lastTimeRef.current = time;
     const dt = (time - lastTimeRef.current) / 1000;
@@ -670,13 +840,13 @@ function Pong() {
 
     if (!gameOver) {
       updatePhysics(dt);
+      updateAudioAnalysis(); // Actualizar visualización
     }
 
     draw();
     rafRef.current = requestAnimationFrame(loop);
-  }, [draw, updatePhysics, gameOver]);
+  }, [draw, updatePhysics, gameOver]); // Dependencia beatMode eliminada
 
-  // Iniciar loop
   useEffect(() => {
     rafRef.current = requestAnimationFrame(loop);
     return () => {
@@ -684,7 +854,13 @@ function Pong() {
     };
   }, [loop]);
 
-  // Manejo del mouse para mover el paddle
+  // Limpieza de audio solo al desmontar el componente
+  useEffect(() => {
+    return () => {
+      stopAudio();
+    };
+  }, []);
+
   const handleMouseMove = (e) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -696,20 +872,38 @@ function Pong() {
     paddleAngle.current = angle;
   };
 
-  // Click para iniciar/reiniciar
-  const handleCanvasClick = () => {
+  const handleCanvasClick = async () => {
     if (gameOver) {
+      initAudio();
+
+      // Intentar reanudar el contexto si estaba suspendido (política de navegadores)
+      if (audioContextRef.current.state === 'suspended') {
+        await audioContextRef.current.resume();
+      }
+
       setScore(0);
       setGameOver(false);
       resetBall(INITIAL_SPEED);
       lastTimeRef.current = null;
-      // Reiniciar velocidad del paddle
       paddleAnglePrev.current = paddleAngle.current;
       paddleAngularVelocity.current = 0;
+
+      // Iniciar música
+      if (playlist.length > 0) {
+        isPlayingRef.current = true;
+        playTrack(currentSongIndex);
+      }
     }
   };
 
-  // Ajustar tamaño del canvas
+  const handleDeleteSong = (id) => {
+    const newPlaylist = playlist.filter(t => t.id !== id);
+    setPlaylist(newPlaylist);
+    if (currentSongIndex >= newPlaylist.length) {
+      setCurrentSongIndex(Math.max(0, newPlaylist.length - 1));
+    }
+  };
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -717,12 +911,12 @@ function Pong() {
     canvas.height = 600;
     ballRef.current.x = center.x;
     ballRef.current.y = center.y;
-  }, []);
+  }, [center.x, center.y]);
 
   return (
-    <div style={{ 
-      display: 'flex', 
-      justifyContent: 'center', 
+    <div style={{
+      display: 'flex',
+      justifyContent: 'center',
       alignItems: 'center',
       width: '100%',
       height: '100%',
@@ -731,6 +925,12 @@ function Pong() {
       padding: '20px',
       boxSizing: 'border-box'
     }}>
+
+      {/* Visualizador de Audio (Izquierda) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <AudioVisualizer analyserData={analyserData} />
+      </div>
+
       {/* Canvas del juego */}
       <canvas
         ref={canvasRef}
@@ -738,17 +938,23 @@ function Pong() {
         height={600}
         onMouseMove={handleMouseMove}
         onClick={handleCanvasClick}
-        style={{ 
-          background: COLOR_BG, 
-          display: 'block', 
+        style={{
+          background: COLOR_BG,
+          display: 'block',
           cursor: 'none',
           borderRadius: '8px',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)'
         }}
       />
-      
-      {/* Playlist de YouTube */}
-      <YouTubePlaylist />
+
+      {/* Playlist MP3 */}
+      <MP3Playlist
+        playlist={playlist}
+        setPlaylist={setPlaylist}
+        currentIndex={currentSongIndex}
+        onDelete={handleDeleteSong}
+        playTrack={playTrack}
+      />
     </div>
   );
 }
